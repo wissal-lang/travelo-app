@@ -21,3 +21,27 @@ jobs:
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/travelo-frontend:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/travelo-frontend:${{ github.sha }}
+
+  update-manifests:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: wissal-lang/travelo-manifests
+          token: ${{ secrets.MANIFESTS_TOKEN }}
+          path: manifests
+      - name: Update image tag
+        run: |
+          cd manifests
+          sed -i "s|image: .*/travelo-frontend:.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/travelo-frontend:${{ github.sha }}|" frontend/deployment.yaml
+      - name: Commit and push
+        run: |
+          cd manifests
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add frontend/deployment.yaml
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "frontend: deploy ${{ github.sha }}"
+          git pull --rebase origin main
+          git push origin main
